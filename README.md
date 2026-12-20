@@ -11,11 +11,17 @@
 
 1. 打开 `dist/iText.dmg`，将 `iText.app` 拖入 `Applications`。
 2. 从「应用程序」启动 `iText`，菜单栏会出现图片 OCR 图标。
-3. 首次使用「截图识字」时，系统会请求「屏幕录制」权限；授权后如仍提示无权限，请重新启动应用。如果本机安装了 iBar 等菜单栏图标管理工具，需要确认图标没有被隐藏。
+3. 首次使用「截图识字」时，系统会弹出屏幕录制授权提示。点击「打开系统设置」，在「隐私与安全性 → 屏幕与系统音频录制」（旧版系统为「屏幕录制」）中开启 `iText`，然后重新启动应用。
+   - 正常情况下 `iText` 会自动出现在授权列表中。
+   - 如果列表中没有 `iText`，点击列表下方的「+」，选择「应用程序」中的 `iText` 手动添加后开启。
+   - 授权后如仍提示无权限，请退出并重新启动 `iText`。
+   - 如果本机安装了 iBar 等菜单栏图标管理工具，需要确认图标没有被隐藏。
 
 系统要求：macOS 14 或更高版本。应用为 Universal 2 构建，同时支持 Apple Silicon 与 Intel Mac。
 
-> 当前构建使用 ad-hoc 签名；如被 Gatekeeper 拦截，请在 Finder 中右键应用并选择「打开」。
+> 应用使用固定的本地自签名证书（`iText Local Signing`）签名，不是 ad-hoc 临时签名；因此屏幕录制权限绑定到稳定的证书身份，重新打包或后续更新后不需要重新授权（系统每月例行的屏幕录制确认除外）。首次从旧的 ad-hoc 构建升级时，需要移除旧的 `iText` 授权条目并重新授权一次。
+>
+> 当前构建未经过 Apple 公证；如被 Gatekeeper 拦截，请在 Finder 中右键应用并选择「打开」。
 
 ## 功能
 
@@ -97,8 +103,16 @@ OCR 服务
 ```bash
 cd MenuOCR
 swift test                    # 76 个测试
-Scripts/build_app.sh          # 生成 ../dist/iText.app、iText.dmg、iText.zip（Universal 2，ad-hoc 签名）
+
+# 首次构建：创建固定的本地代码签名证书（写入登录钥匙串，只需执行一次）
+Scripts/create_signing_cert.sh
+
+Scripts/build_app.sh          # 生成 ../dist/iText.app、iText.dmg、iText.zip（Universal 2）
 ```
+
+- `build_app.sh` 默认使用证书 `iText Local Signing`；也可用 `CODESIGN_IDENTITY="证书名称" Scripts/build_app.sh` 指定已有证书。
+- 脚本会验证签名后的 designated requirement 不是 `cdhash`，避免退回 ad-hoc 签名导致每次更新都丢失权限。
+- 保存好登录钥匙串中的 `iText Local Signing` 私钥；后续发布必须使用同一证书签名，TCC 权限才能在更新后保留。
 
 可选：设置 `MENUOCR_SNAPSHOT_DIR=../docs/screenshots` 运行 `swift test`，会刷新全部界面快照。
 
@@ -134,3 +148,5 @@ BAIDU_OCR_API_KEY=... BAIDU_OCR_SECRET_KEY=... "$APP" --ocr sample.png --engine 
 - `Sources/MenuOCRLib/PreferencesView.swift`：三页偏好设置与快捷键录制
 - `Tests/MenuOCRLibTests/`：单元、UI 集成、真实 OCR/翻译测试
 - `TestAssets/`：命令行自检示例图片与 PDF
+- `Scripts/create_signing_cert.sh`：创建固定的本地代码签名证书
+- `Scripts/build_app.sh`：Universal 2 构建、稳定签名、ZIP 与 DMG 打包

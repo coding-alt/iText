@@ -7,6 +7,22 @@ ICONSET="$ROOT/.build/AppIcon.iconset"
 ICNS="$ROOT/.build/AppIcon.icns"
 
 cd "$ROOT"
+IDENTITY="${CODESIGN_IDENTITY:-iText Local Signing}"
+if ! security find-identity -p codesigning 2>/dev/null | grep -Fq "\"$IDENTITY\""; then
+    cat >&2 <<EOF
+error: code signing identity "$IDENTITY" not found in the keychain.
+
+macOS binds Screen Recording permission to the app's signing identity. An ad-hoc
+signature uses the binary cdhash and forces re-authorization after every rebuild.
+Create a stable local identity once, then rebuild:
+
+    Scripts/create_signing_cert.sh
+
+Or set CODESIGN_IDENTITY to an existing code signing identity.
+EOF
+    exit 1
+fi
+
 # Build a Universal 2 binary (Apple Silicon + Intel).
 swift build -c release --product MenuOCR --arch arm64 --arch x86_64
 BIN="$ROOT/.build/release/MenuOCR"
@@ -58,6 +74,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <true/>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>iText 需要录制屏幕，以识别您框选区域中的文字。</string>
     <key>NSHumanReadableCopyright</key>
     <string>iText</string>
     <key>CFBundleDocumentTypes</key>
@@ -79,7 +97,15 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-codesign --force --deep --sign - "$APP" >/dev/null
+codesign --force --deep --sign "$IDENTITY" --identifier "com.kavin.itext-replica" --timestamp=none "$APP" >/dev/null
+codesign --verify --deep --strict "$APP"
+REQUIREMENT="$(codesign -d -r - "$APP" 2>&1)"
+echo "$REQUIREMENT"
+if [[ "$REQUIREMENT" == *cdhash* ]]; then
+    echo "error: designated requirement is still cdhash-pinned; use a stable signing identity" >&2
+    exit 1
+fi
+echo "Signed with: $IDENTITY"
 echo "Built: $APP"
 plutil -lint "$APP/Contents/Info.plist"
 ZIP="$(dirname "$APP")/iText.zip"

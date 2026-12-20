@@ -349,8 +349,16 @@ public final class AppController: NSObject, ObservableObject {
 
     public func beginCapture() {
         if !capturePermissionProvider() {
-            _ = capturePermissionRequester()
-            if !capturePermissionProvider() {
+            if !settings.hasPromptedScreenRecording {
+                // First request: let the system authorization dialog appear and
+                // register iText in Screen Recording settings without stacking
+                // our own alert on top of it.
+                settings.hasPromptedScreenRecording = true
+                _ = capturePermissionRequester()
+                if !capturePermissionProvider() {
+                    return
+                }
+            } else {
                 handleError(OCRError.screenRecordingPermission)
                 return
             }
@@ -624,20 +632,37 @@ public final class AppController: NSObject, ObservableObject {
             return
         }
         guard !suppressAlerts else { return }
+        if message.contains("屏幕录制") || message.contains("屏幕与系统音频录制") {
+            showScreenRecordingPermissionAlert(message: message)
+            return
+        }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: "好")
-        if message.contains("屏幕录制") {
-            alert.addButton(withTitle: "打开系统设置")
-            if alert.runModal() == .alertSecondButtonReturn {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-                    NSWorkspace.shared.open(url)
-                }
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
+    private func showScreenRecordingPermissionAlert(message: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = "需要“屏幕录制”权限"
+        alert.informativeText = message
+        alert.addButton(withTitle: "打开系统设置")
+        alert.addButton(withTitle: "在 Finder 中显示 iText")
+        alert.addButton(withTitle: "稍后")
+        NSApp.activate(ignoringOtherApps: true)
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                NSWorkspace.shared.open(url)
             }
-        } else {
-            alert.runModal()
+        case .alertSecondButtonReturn:
+            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+        default:
+            break
         }
     }
 }

@@ -282,12 +282,27 @@ final class AppControllerTests: XCTestCase {
         XCTAssertEqual(fake.rects[0], CGRect(x: 100, y: primaryHeight - 320, width: 300, height: 120))
     }
 
-    func testCaptureWithoutPermissionShowsGuidance() {
+    func testCaptureWithoutPermissionRequestsSystemPromptThenShowsGuidance() {
+        var requests = 0
         controller.capturePermissionProvider = { false }
-        controller.capturePermissionRequester = { false }
+        controller.capturePermissionRequester = {
+            requests += 1
+            return false
+        }
+        // First attempt lets the system prompt register iText without stacking
+        // a second alert on top of the macOS authorization dialog.
         controller.beginCapture()
+        XCTAssertEqual(requests, 1)
+        XCTAssertTrue(alerts.isEmpty)
+        XCTAssertTrue(settings.hasPromptedScreenRecording)
+
+        // Later attempts explain how to enable iText, including manual add.
+        controller.beginCapture()
+        XCTAssertEqual(requests, 1)
         XCTAssertEqual(alerts.count, 1)
         XCTAssertTrue(alerts[0].1.contains("屏幕录制"))
+        XCTAssertTrue(alerts[0].1.contains("屏幕与系统音频录制"))
+        XCTAssertTrue(alerts[0].1.contains("“+”"))
         XCTAssertEqual(controller.errorMessage?.contains("屏幕录制"), true)
     }
 

@@ -1,8 +1,8 @@
 # 功能测试报告 — iText 1.0.0
 
-测试日期：2026-12-19  
+测试日期：2026-12-20  
 环境：macOS 26.6.1 (25G76), Apple Silicon, Xcode 26.5 / Swift 6.4.2  
-被测构建：`dist/iText.app` / `dist/iText.dmg` / `dist/iText.zip`（Universal 2，ad-hoc 签名，`LSUIElement=true`）
+被测构建：`dist/iText.app` / `dist/iText.dmg` / `dist/iText.zip`（Universal 2，稳定本地自签名 `iText Local Signing`，`LSUIElement=true`）
 
 ## 结论
 
@@ -24,6 +24,16 @@
 - 偏好设置账户页四个下拉框统一右对齐；通用页版本号固定读取 `AppInfo.version`（不再受测试宿主 Bundle 版本影响）。
 - 翻译结果区的目标语言控件改为「翻译为」+ 胶囊标签与向下箭头，语义更清晰。
 - 重新生成界面快照（`docs/screenshots/`）并目视检查通过；`swift test` 76 项全部通过。
+
+## 2026-12-20 签名与屏幕录制授权修复
+
+- 根因确认：此前 `build_app.sh` 使用 `codesign --sign -`（ad-hoc）。ad-hoc 签名的 designated requirement 仅为二进制 `cdhash`，每次重新编译/打包都会变化，导致 TCC 将新构建视为全新应用，屏幕录制等权限每次都需要重新授权。
+- 修复签名：新增 `MenuOCR/Scripts/create_signing_cert.sh` 创建固定本地代码签名证书 `iText Local Signing`，`build_app.sh` 使用该证书签名并拒绝 `cdhash`-pinned 的 designated requirement。
+- 当前 designated requirement：`identifier "com.kavin.itext-replica" and certificate root = H"ff936985e83b36acf832b78df0b8c6203e18449d"`，跨重建/更新稳定。
+- 修复首次授权列表问题：首次点击截图时不再同时弹出应用自己的提示框与 macOS 系统授权框；先调用 `CGRequestScreenCaptureAccess()` 让系统提示显示并将 `iText` 自动注册到屏幕录制列表。后续未授权时再显示引导，包含「打开系统设置」「在 Finder 中显示 iText」按钮，并说明若列表中没有 `iText`，可点击「+」从「应用程序」手动添加。
+- `Info.plist` 增加 `NSScreenCaptureUsageDescription`。
+- 自动测试：76 个测试通过；`testCaptureWithoutPermissionRequestsSystemPromptThenShowsGuidance` 覆盖首次请求、不叠加弹窗、后续引导与手动添加说明。
+- 构建产物重新签名、校验并导出 `dist/iText.dmg`、`dist/iText.zip`。
 
 ## 2026-12-19 发布打包
 

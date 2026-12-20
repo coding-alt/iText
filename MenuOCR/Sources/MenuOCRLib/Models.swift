@@ -331,7 +331,7 @@ public enum OCRError: LocalizedError, Equatable {
         case .server(let message):
             return "服务返回错误：\(message)"
         case .screenRecordingPermission:
-            return "需要“屏幕录制”权限。请在“系统设置 → 隐私与安全性 → 屏幕录制”中开启“iText”，然后重新启动应用。"
+            return "需要“屏幕录制”权限才能识别屏幕上的文字。\n\n1. 打开“系统设置 → 隐私与安全性 → 屏幕与系统音频录制”（旧版系统为“屏幕录制”）。\n2. 在列表中找到并开启“iText”，然后重新启动 iText。\n3. 如果列表中没有“iText”，请点击列表下方的“+”，在“应用程序”中选择 iText 添加后开启。\n4. 如果列表中已有 iText 且已开启但仍提示无权限（例如从旧版本升级），请选中旧的 iText 条目并点击“−”移除，再点击“+”重新添加并开启。"
         }
     }
 }
@@ -363,6 +363,7 @@ public final class SettingsStore: ObservableObject {
     @Published public var ocrTencentAppKey: String { didSet { persist(ocrTencentAppKey, "ocrTencentAppKey") } }
     @Published public var autoLaunch: Bool { didSet { persist(autoLaunch, "autoLaunch") } }
     @Published public var screenCapturingSound: Bool { didSet { persist(screenCapturingSound, "screenCapturingSound") } }
+    @Published public var hasPromptedScreenRecording: Bool { didSet { persist(hasPromptedScreenRecording, "hasPromptedScreenRecording") } }
     @Published public var translateBaiduAppID: String { didSet { persist(translateBaiduAppID, "translateBaiduAppID") } }
     @Published public var translateBaiduKey: String { didSet { persist(translateBaiduKey, "translateBaiduKey") } }
     @Published public var openAIBaseURL: String { didSet { persist(openAIBaseURL, "openAIBaseURL") } }
@@ -414,6 +415,7 @@ public final class SettingsStore: ObservableObject {
         ocrTencentAppKey = string("ocrTencentAppKey", "")
         autoLaunch = bool("autoLaunch", false)
         screenCapturingSound = bool("screenCapturingSound", true)
+        hasPromptedScreenRecording = bool("hasPromptedScreenRecording", false)
         translateBaiduAppID = string("translateBaiduAppID", "")
         translateBaiduKey = string("translateBaiduKey", "")
         openAIBaseURL = string("openAIBaseURL", "https://api.openai.com/v1")
